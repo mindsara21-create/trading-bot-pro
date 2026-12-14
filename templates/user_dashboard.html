@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>TradePulse | Dashboard</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <meta name="theme-color" content="#10b981" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/static/sw.js");
+      });
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-16">
+  <header class="sticky top-0 z-20 bg-slate-900/95 border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+    <div>
+      <h1 id="hdrUserName" class="text-sm font-bold text-white">{{ user_name }}</h1>
+      <p id="lblSubStatus" class="text-[11px] text-emerald-400">● Live Market Guide</p>
+    </div>
+
+    <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[11px] font-bold">
+      <button type="button" onclick="setLang('si')" id="btn-si" class="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950">සිංහල</button>
+      <button type="button" onclick="setLang('en')" id="btn-en" class="px-2 py-1 rounded-lg text-slate-300">EN</button>
+      <button type="button" onclick="setLang('ta')" id="btn-ta" class="px-2 py-1 rounded-lg text-slate-300">தமிழ்</button>
+    </div>
+
+    <a href="/logout" id="lblExit" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300">Exit</a>
+  </header>
+
+  <main class="max-w-4xl mx-auto p-3.5 space-y-4">
+    <section class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-3.5 text-xs space-y-1.5">
+      <p id="lblGuideTitle" class="font-bold text-emerald-400">සරල උපදෙස් (Easy Guide)</p>
+      <p id="lblGuide1" class="text-slate-300"></p>
+      <p id="lblGuide2" class="text-slate-300"></p>
+      <p id="lblTrustNote" class="text-[11px] text-sky-300 pt-1 border-t border-slate-800/80"></p>
+    </section>
+
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <p id="lblDep" class="text-[11px] text-slate-400">Deposited</p>
+        <p id="uDep" class="text-base font-bold text-white mt-0.5">$0.00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <p id="lblProf" class="text-[11px] text-slate-400">Profit</p>
+        <p id="uProf" class="text-base font-bold text-emerald-400 mt-0.5">+$0.00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <p id="lblLoss" class="text-[11px] text-slate-400">Loss</p>
+        <p id="uLoss" class="text-base font-bold text-red-400 mt-0.5">-$0.00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <p id="lblBal" class="text-[11px] text-slate-400">Net Balance</p>
+        <p id="uBal" class="text-base font-bold text-sky-400 mt-0.5">$0.00</p>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-sky-500/30 rounded-2xl p-4 space-y-3">
+      <div>
+        <h2 id="lblChatTitle" class="text-sm font-bold text-white">Trading Command Chat Bot</h2>
+        <p id="lblChatSub" class="text-[11px] text-slate-400"></p>
+      </div>
+
+      <div id="chatBox" class="max-h-48 overflow-y-auto space-y-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
+
+      <form onsubmit="sendChatCmd(event)" class="flex gap-2 text-xs">
+        <input id="chatInput" required placeholder="e.g. buy 2, sell 2, stop, start, deposit 5"
+          class="flex-1 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-sky-500" />
+        <button id="btnSendCmd" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold">
+          Send
+        </button>
+      </form>
+
+      <div id="uOpenPos" class="space-y-1.5 text-xs"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div>
+        <h2 id="lblMarketTitle" class="text-sm font-bold text-white">Live Trade & KO / Stop Guidance</h2>
+        <p id="lblMarketSub" class="text-[11px] text-slate-400"></p>
+      </div>
+      <div id="uAdvisories" class="space-y-2.5 text-xs text-slate-400">Loading market guidance...</div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="lblAccTitle" class="text-sm font-bold text-white">Practice & Exchange Setup</h2>
+          <p id="lblAccSub" class="text-[11px] text-slate-400"></p>
+        </div>
+        <button type="button" onclick="genPractice()" id="btnGenPrac"
+          class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+          ⚡ 1-Click Practice Account
+        </button>
+      </div>
+
+      <div id="uAccounts" class="space-y-2.5"></div>
+
+      <form onsubmit="addUserAcc(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-800 text-xs">
+        <div>
+          <label id="lblPlat" class="text-[11px] text-slate-400 block mb-1">Platform</label>
+          <select id="uAccPlat" class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white">
+            <option value="Binance">Binance</option>
+            <option value="Bybit">Bybit</option>
+            <option value="Bitget">Bitget</option>
+            <option value="XM (MT5)">XM (MT5)</option>
+          </select>
+        </div>
+        <div>
+          <label id="lblLabel" class="text-[11px] text-slate-400 block mb-1">Account Label</label>
+          <input id="uAccLabel" required placeholder="e.g. Practice / Spot"
+            class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <div>
+          <label id="lblKey" class="text-[11px] text-slate-400 block mb-1">API Key / Reference ID</label>
+          <input id="uAccKey" placeholder="Optional for Practice"
+            class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <div>
+          <label id="lblSecret" class="text-[11px] text-slate-400 block mb-1">API Secret / Code</label>
+          <input id="uAccSecret" type="password" placeholder="Optional for Practice"
+            class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <div>
+          <label id="lblPair" class="text-[11px] text-slate-400 block mb-1">Pair</label>
+          <input id="uAccPair" value="BTC/USDT"
+            class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <div>
+          <label id="lblMode" class="text-[11px] text-slate-400 block mb-1">Mode</label>
+          <select id="uAccMode" class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white">
+            <option value="paper">Practice (Safe)</option>
+            <option value="testnet">Testnet</option>
+            <option value="live">Live API</option>
+          </select>
+        </div>
+        <label id="lblAutoCheck" class="sm:col-span-2 flex items-center gap-2 text-amber-300 pt-1">
+          <input id="uAccAuto" type="checkbox" class="accent-amber-500 w-4 h-4" />
+          <span>Enable Auto-Trade</span>
+        </label>
+        <button id="btnSaveAcc" class="sm:col-span-2 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">
+          Save Setup
+        </button>
+      </form>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <form onsubmit="doDeposit(event)" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+        <h3 id="lblDepForm" class="font-bold text-white">Add Deposit ($)</h3>
+        <input id="depAmt" type="number" step="0.01" min="0.01" required placeholder="e.g. 1 or 5"
+          class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        <input id="depNote" placeholder="Note"
+          class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        <button id="btnSaveDep" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold">+ Save Deposit</button>
+      </form>
+
+      <form onsubmit="doPnl(event)" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+        <h3 id="lblPnlForm" class="font-bold text-white">Add Profit / Loss ($)</h3>
+        <div class="flex gap-2">
+          <select id="pnlType" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white">
+            <option value="PROFIT">Profit (+)</option>
+            <option value="LOSS">Loss (-)</option>
+          </select>
+          <input id="pnlAmt" type="number" step="0.01" min="0.01" required placeholder="e.g. 2"
+            class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        </div>
+        <input id="pnlNote" placeholder="Note"
+          class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white" />
+        <button id="btnSavePnl" class="w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-bold">Save Entry</button>
+      </form>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+      <h2 id="lblTxTitle" class="text-sm font-bold text-white">Recent Transactions</h2>
+      <div id="uTxs" class="divide-y divide-slate-800 text-xs"></div>
+    </section>
+  </main>
+
+  <script>
+    const I18N = {
+      si: {
+        sub: "● සජීවී Market & Gemini මඟපෙන්වීම",
+        exit: "ඉවත් වන්න",
+        guideTitle: "සරල උපදෙස් (Easy Guide)",
+        guide1: "1. Chat Bot වෙත 'buy 2' (පොඩි BUY), 'sell 2', 'stop' (Trade නවත්තන්න), 'start' (ON කරන්න), 'deposit 5' යැවූ විට Bot එක ඒ අනුව ක්‍රියා කරයි.",
+        guide2: "2. පහළ 'Live Trade & KO / Stop Guidance' කොටසේ Gemini AI විසින් දැන් ඔබන්න ඕන Button එක සහ KO/Stop පියවර පෙන්වයි.",
+        trust: "ආරක්ෂාව: ඔබේ ප්‍රධාන Login Password කිසිවිටෙක ඇතුළත් නොකරන්න. Exchange API හදද්දී Withdrawals සැමවිටම OFF තබන්න.",
+        dep: "Deposit", prof: "Profit", loss: "Loss", bal: "Net Balance",
+        chatTitle: "Trading Command Chat Bot",
+        chatSub: "Commands: 'buy 2' (පොඩි BUY), 'sell 2', 'stop' (නවත්තන්න), 'start' (පටන් ගන්න), 'deposit 5'",
+        sendCmd: "යවන්න",
+        mTitle: "Trade & KO / Stop පියවර (Live Steps)",
+        mSub: "දැන් කරන්න ඕන Button එක සහ KO / Stop උපදෙස්",
+        aTitle: "Practice & Exchange Setup",
+        aSub: "Practice Account එකක් සාදන්න හෝ Trading Setup එකක් එක් කරන්න",
+        genPrac: "⚡ 1-Click Practice Account",
+        autoLbl: "Auto-Trade සක්‍රීය කරන්න (Manual KO/Stop Guide සඳහා Tick කරන්න එපා)",
+        saveAcc: "Save Setup",
+        depForm: "Deposit එකතු කරන්න ($ — අඩු මුදලකින් වුවද)", saveDep: "+ Deposit Save කරන්න",
+        pnlForm: "Profit / Loss ඇතුළත් කරන්න ($)", savePnl: "Save කරන්න",
+        txTitle: "ගනුදෙනු ඉතිහාසය (Transactions)"
+      },
+      en: {
+        sub: "● Live Market & Gemini Guide",
+        exit: "Exit",
+        guideTitle: "Simple Guide",
+        guide1: "1. Send commands like 'buy 2', 'sell 2', 'stop', 'start', or 'deposit 5' in the Chat Bot to control your trading account.",
+        guide2: "2. Check 'Live Trade & KO / Stop Guidance' below for exact buttons and KO/stop instructions.",
+        trust: "Safety: Never enter your main exchange login password. Always keep Withdrawals OFF when creating API keys.",
+        dep: "Deposited", prof: "Profit", loss: "Loss", bal: "Net Balance",
+        chatTitle: "Trading Command Chat Bot",
+        chatSub: "Commands: 'buy 2' (small buy), 'sell 2', 'stop', 'start', 'deposit 5'",
+        sendCmd: "Send",
+        mTitle: "Live Trade & KO / Stop Guidance",
+        mSub: "Action button, KO/stop steps & risk status",
+        aTitle: "Practice & Exchange Accounts",
+        aSub: "Create a practice account or add trading settings",
+        genPrac: "⚡ 1-Click Practice Account",
+        autoLbl: "Enable Auto-Trade (Leave unchecked for manual KO/Stop guidance)",
+        saveAcc: "Save Setup",
+        depForm: "Add Deposit ($ — Any small amount)", saveDep: "+ Save Deposit",
+        pnlForm: "Add Profit / Loss ($)", savePnl: "Save Entry",
+        txTitle: "Recent Transactions"
+      },
+      ta: {
+        sub: "● நேரடி சந்தை & Gemini வழிகாட்டி",
+        exit: "வெளியேறு",
+        guideTitle: "எளிய வழிகாட்டி",
+        guide1: "1. Chat Bot-ல் 'buy 2', 'sell 2', 'stop', 'start', 'deposit 5' போன்ற Commands அனுப்பி Trading கணக்கைக் கட்டுப்படுத்தலாம்.",
+        guide2: "2. கீழே உள்ள 'Live Trade & KO / Stop Guidance' பகுதியில் செய்ய வேண்டிய Button மற்றும் KO/Stop படிகளைப் பார்க்கவும்.",
+        trust: "பாதுகாப்பு: முக்கிய Login கடவுச்சொல்லை உள்ளிட வேண்டாம். Withdrawals எப்போதும் OFF ஆக வைத்திருக்கவும்.",
+        dep: "வைப்பு (Deposit)", prof: "இலாபம் (Profit)", loss: "நஷ்டம் (Loss)", bal: "நிகர இருப்பு",
+        chatTitle: "Trading Command Chat Bot",
+        chatSub: "Commands: 'buy 2', 'sell 2', 'stop', 'start', 'deposit 5'",
+        sendCmd: "அனுப்பு",
+        mTitle: "நேரடி Trade & KO / Stop வழிகாட்டி",
+        mSub: "செய்ய வேண்டிய Button மற்றும் KO / Stop படிகள்",
+        aTitle: "பயிற்சி & பரிமாற்ற கணக்குகள்",
+        aSub: "Practice கணக்கு உருவாக்கவும் அல்லது அமைப்புகளைச் சேர்க்கவும்",
+        genPrac: "⚡ 1-Click Practice Account",
+        autoLbl: "Auto-Trade இயக்குக (Manual வழிகாட்டலுக்கு டிக் செய்ய வேண்டாம்)",
+        saveAcc: "சேமிக்கவும்",
+        depForm: "Deposit சேர்க்க ($)", saveDep: "+ Deposit சேமி",
+        pnlForm: "Profit / Loss பதிவு ($)", savePnl: "சேமி",
+        txTitle: "பரிவர்த்தனை விவரங்கள்"
+      }
+    };
+
+    let currentLang = localStorage.getItem("tp_lang") || "si";
+    let lastData = null;
+
+    function setLang(lang) {
+      currentLang = lang;
+      localStorage.setItem("tp_lang", lang);
+      ["si", "en", "ta"].forEach(l => {
+        const b = document.getElementById("btn-" + l);
+        b.className = l === lang
+          ? "px-2 py-1 rounded-lg bg-emerald-500 text-slate-950"
+          : "px-2 py-1 rounded-lg text-slate-300";
+      });
+      applyTexts();
+      if (lastData) renderData(lastData);
+    }
+
+    function applyTexts() {
+      const t = I18N[currentLang] || I18N.en;
+      document.getElementById("lblSubStatus").textContent = t.sub;
+      document.getElementById("lblExit").textContent = t.exit;
+      document.getElementById("lblGuideTitle").textContent = t.guideTitle;
+      document.getElementById("lblGuide1").textContent = t.guide1;
+      document.getElementById("lblGuide2").textContent = t.guide2;
+      document.getElementById("lblTrustNote").textContent = t.trust;
+      document.getElementById("lblDep").textContent = t.dep;
+      document.getElementById("lblProf").textContent = t.prof;
+      document.getElementById("lblLoss").textContent = t.loss;
+      document.getElementById("lblBal").textContent = t.bal;
+      document.getElementById("lblChatTitle").textContent = t.chatTitle;
+      document.getElementById("lblChatSub").textContent = t.chatSub;
+      document.getElementById("btnSendCmd").textContent = t.sendCmd;
+      document.getElementById("lblMarketTitle").textContent = t.mTitle;
+      document.getElementById("lblMarketSub").textContent = t.mSub;
+      document.getElementById("lblAccTitle").textContent = t.aTitle;
+      document.getElementById("lblAccSub").textContent = t.aSub;
+      document.getElementById("btnGenPrac").textContent = t.genPrac;
+      document.querySelector("#lblAutoCheck span").textContent = t.autoLbl;
+      document.getElementById("btnSaveAcc").textContent = t.saveAcc;
+      document.getElementById("lblDepForm").textContent = t.depForm;
+      document.getElementById("btnSaveDep").textContent = t.saveDep;
+      document.getElementById("lblPnlForm").textContent = t.pnlForm;
+      document.getElementById("btnSavePnl").textContent = t.savePnl;
+      document.getElementById("lblTxTitle").textContent = t.txTitle;
+    }
+
+    function renderData(d) {
+      document.getElementById("hdrUserName").textContent = d.user.name;
+      document.getElementById("uDep").textContent = `$${d.user.deposited.toFixed(2)}`;
+      document.getElementById("uProf").textContent = `+$${d.user.total_profit.toFixed(2)}`;
+      document.getElementById("uLoss").textContent = `-$${d.user.total_loss.toFixed(2)}`;
+      document.getElementById("uBal").textContent = `$${d.user.net_balance.toFixed(2)}`;
+
+      document.getElementById("chatBox").innerHTML = (d.chats || []).map(c => `
+        <div class="${c.sender === 'user' ? 'text-right' : 'text-left'}">
+          <span class="inline-block px-2.5 py-1.5 rounded-xl ${c.sender === 'user' ? 'bg-sky-500/20 text-sky-200' : 'bg-slate-900 text-emerald-300 border border-slate-800'}">
+            ${c.message}
+          </span>
+        </div>
+      `).join("") || "<p class='text-slate-500'>No commands yet.</p>";
+
+      document.getElementById("uOpenPos").innerHTML = (d.positions || []).map(p => `
+        <div class="p-2 rounded-xl bg-slate-950 border border-emerald-500/30 flex justify-between items-center text-emerald-300">
+          <span>Active ${p.side} • ${p.pair} ($${Number(p.amount).toFixed(2)}) @ $${p.entry_price}</span>
+          <span class="text-[11px] text-slate-400">TP: $${p.tp_price} | SL: $${p.sl_price}</span>
+        </div>
+      `).join("");
+
+      document.getElementById("uAdvisories").innerHTML = d.advisories.map((a, idx) => {
+        const msg = currentLang === "en" ? a.reason_en : (currentLang === "ta" ? a.reason_ta : a.reason_si);
+        const btnText = currentLang === "en"
+          ? (a.button_text_en || a.action)
+          : (currentLang === "ta" ? (a.button_text_ta || a.action) : (a.button_text_si || a.action));
+        const steps = currentLang === "en"
+          ? (a.steps_en || [])
+          : (currentLang === "ta" ? (a.steps_ta || []) : (a.steps_si || []));
+
+        const isStop = a.button_type === "CLOSE";
+        const isBuy = a.button_type === "BUY";
+        const isSell = a.button_type === "SELL";
+
+        const modeBadge = a.auto_trade
+          ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">AUTO-TRADE ON</span>`
+          : `<span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">MANUAL KO / STEP GUIDE</span>`;
+
+        const btnStyle = isStop
+          ? "bg-red-500 hover:bg-red-400 text-white"
+          : (isBuy ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+          : (isSell ? "bg-amber-500 hover:bg-amber-400 text-slate-950" : "bg-slate-800 text-slate-300"));
+
+        const stepsHtml = steps.length
+          ? `<ul class="space-y-1 text-slate-300 text-xs pl-1">${steps.map(s => `<li>${s}</li>`).join("")}</ul>`
+          : "";
+
+        return `
+          <div id="adv-card-${idx}" class="p-3.5 rounded-xl border border-slate-800 bg-slate-950 space-y-2.5">
+            <div class="flex flex-wrap justify-between items-center gap-1 font-bold text-white">
+              <span>${a.account_label || a.platform} • ${a.pair} (<span class="text-sky-400">$${a.price}</span>)</span>
+              <div class="flex items-center gap-1.5">
+                ${modeBadge}
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-900 text-slate-300">RSI: ${a.rsi}</span>
+              </div>
+            </div>
+
+            <button type="button" onclick="markStepDone('adv-card-${idx}', '${msg.replace(/'/g, "\\'")}')"
+              class="w-full py-2.5 px-3 rounded-xl font-bold text-xs text-left shadow ${btnStyle}">
+              ${btnText}
+            </button>
+
+            <p class="text-slate-200 font-medium">${msg}</p>
+            ${stepsHtml}
+          </div>
+        `;
+      }).join("") || "<p class='text-slate-500'>...</p>";
+
+      document.getElementById("uAccounts").innerHTML = d.accounts.map(a => `
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <p class="font-bold text-white">${a.label} <span class="text-sky-400">(${a.platform} • ${a.mode.toUpperCase()})</span></p>
+            <p class="text-slate-400">${a.pair} | ${a.masked_key} | ${a.last_status}</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="testAcc(${a.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-sky-300 font-semibold">Check</button>
+            <button type="button" onclick="toggleAuto(${a.id})"
+              class="px-3 py-1.5 rounded-lg font-bold ${a.auto_trade_enabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-200'}">
+              ${a.auto_trade_enabled ? 'Auto-Trade ON' : 'Manual Guide'}
+            </button>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("uTxs").innerHTML = d.transactions.map(t => `
+        <div class="py-2 flex justify-between items-center">
+          <div>
+            <span class="font-bold ${t.tx_type === 'LOSS' ? 'text-red-400' : 'text-emerald-400'}">${t.tx_type}</span>
+            <span class="text-slate-400 ml-2">${t.note || ""}</span>
+          </div>
+          <div class="text-right">
+            <span class="font-bold text-white">$${Number(t.amount).toFixed(2)}</span>
+            <span class="block text-[10px] text-slate-500">${t.created_at}</span>
+          </div>
+        </div>
+      `).join("") || "<p class='text-slate-500 py-2'>-</p>";
+    }
+
+    function markStepDone(cardId, summaryText) {
+      const el = document.getElementById(cardId);
+      if (el) el.classList.add("ring-2", "ring-emerald-400");
+      alert(summaryText);
+    }
+
+    async function sendChatCmd(e) {
+      e.preventDefault();
+      const inp = document.getElementById("chatInput");
+      const msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = "";
+      await fetch("/api/user/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+      });
+      loadUser();
+    }
+
+    async function loadUser() {
+      const res = await fetch("/api/user/state");
+      const d = await res.json();
+      if (!d.ok) return;
+      lastData = d;
+      renderData(d);
+    }
+
+    async function genPractice() {
+      const plat = document.getElementById("uAccPlat").value;
+      const pair = document.getElementById("uAccPair").value || "BTC/USDT";
+      const res = await fetch("/api/user/generate_practice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: plat, pair: pair })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        alert(`Practice Ready!\nID: ${data.practice_key}\nCode: ${data.practice_secret}`);
+        loadUser();
+      }
+    }
+
+    async function testAcc(id) {
+      const res = await fetch(`/api/user/accounts/${id}/test`, { method: "POST" });
+      const data = await res.json();
+      alert(data.message);
+      loadUser();
+    }
+
+    async function toggleAuto(id) {
+      await fetch(`/api/user/accounts/${id}/toggle_auto`, { method: "POST" });
+      loadUser();
+    }
+
+    async function addUserAcc(e) {
+      e.preventDefault();
+      await fetch("/api/user/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: document.getElementById("uAccLabel").value,
+          platform: document.getElementById("uAccPlat").value,
+          mode: document.getElementById("uAccMode").value,
+          api_key: document.getElementById("uAccKey").value,
+          api_secret: document.getElementById("uAccSecret").value,
+          pair: document.getElementById("uAccPair").value,
+          auto_trade_enabled: document.getElementById("uAccAuto").checked
+        })
+      });
+      e.target.reset();
+      loadUser();
+    }
+
+    async function doDeposit(e) {
+      e.preventDefault();
+      await fetch("/api/user/deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: document.getElementById("depAmt").value, note: document.getElementById("depNote").value })
+      });
+      e.target.reset();
+      loadUser();
+    }
+
+    async function doPnl(e) {
+      e.preventDefault();
+      await fetch("/api/user/log_profit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tx_type: document.getElementById("pnlType").value,
+          amount: document.getElementById("pnlAmt").value,
+          note: document.getElementById("pnlNote").value
+        })
+      });
+      e.target.reset();
+      loadUser();
+    }
+
+    setLang(currentLang);
+    loadUser();
+    setInterval(loadUser, 10000);
+  </script>
+</body>
+</html>

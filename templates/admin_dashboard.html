@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradePulse | Admin Control Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-16">
+  <header class="sticky top-0 z-20 bg-slate-900/95 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h1 class="text-base font-bold text-white">TradePulse Admin Control Center</h1>
+      <p id="engStatus" class="text-xs text-emerald-400">● Engine Running</p>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <button type="button" onclick="ctrlEngine('start')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold">Start Engine</button>
+      <button type="button" onclick="ctrlEngine('stop')" class="px-3 py-1.5 rounded-lg bg-red-500 text-white font-bold">Stop Engine</button>
+      <a href="/logout" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">Logout</a>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto p-4 space-y-5">
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <p class="text-xs text-slate-400">Total Deposited</p>
+        <p id="kDep" class="text-lg font-bold text-white mt-1">$0.00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <p class="text-xs text-slate-400">Total Profit</p>
+        <p id="kProf" class="text-lg font-bold text-emerald-400 mt-1">+$0.00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <p class="text-xs text-slate-400">Total Loss</p>
+        <p id="kLoss" class="text-lg font-bold text-red-400 mt-1">-$0.00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <p class="text-xs text-slate-400">Net Balance</p>
+        <p id="kBal" class="text-lg font-bold text-sky-400 mt-1">$0.00</p>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-purple-500/40 rounded-2xl p-4 space-y-3">
+      <div>
+        <h2 class="text-sm font-bold text-white">Gemini / AI API Keys Pool (Admin Only — Single or Multiple Keys)</h2>
+        <p class="text-xs text-slate-400">
+          Add 1 or multiple Gemini / OpenAI / Groq API keys separated by commas or new lines. All user accounts are analyzed using these keys.
+        </p>
+      </div>
+
+      <form onsubmit="saveAdminAiKeys(event)" class="space-y-2.5 text-xs">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <select id="admAiProv" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white">
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="groq">Groq</option>
+            <option value="custom">Custom</option>
+          </select>
+          <textarea id="admAiKeysInput" rows="2" required
+            placeholder="Paste 1 or multiple API keys here (separated by comma or new line)..."
+            class="flex-1 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-purple-500"></textarea>
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-bold">
+          + Add API Key(s) to Pool
+        </button>
+      </form>
+
+      <div id="admKeyPool" class="space-y-1.5 text-xs"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+      <div>
+        <h2 class="text-sm font-bold text-white">Registered Users Control (OFF / ON &amp; Delete)</h2>
+        <p class="text-xs text-slate-400">Turn OFF an account so it cannot trade or run commands, or permanently Delete it.</p>
+      </div>
+      <div id="admUsers" class="divide-y divide-slate-800 text-xs"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+      <h2 class="text-sm font-bold text-white">System &amp; AI Engine Logs</h2>
+      <div id="admLogs" class="max-h-48 overflow-y-auto space-y-1 text-xs font-mono text-slate-300"></div>
+    </section>
+  </main>
+
+  <script>
+    async function loadAdmin() {
+      try {
+        const res = await fetch("/api/admin/state");
+        const d = await res.json();
+        if (!d.ok) return;
+
+        document.getElementById("engStatus").textContent = d.engine_running ? "● Engine Running" : "● Engine Stopped";
+        document.getElementById("engStatus").className = d.engine_running ? "text-xs text-emerald-400" : "text-xs text-red-400";
+
+        document.getElementById("kDep").textContent = "$" + Number(d.kpis.total_deposited || 0).toFixed(2);
+        document.getElementById("kProf").textContent = "+$" + Number(d.kpis.total_profit || 0).toFixed(2);
+        document.getElementById("kLoss").textContent = "-$" + Number(d.kpis.total_loss || 0).toFixed(2);
+        document.getElementById("kBal").textContent = "$" + Number(d.kpis.net_balance || 0).toFixed(2);
+
+        document.getElementById("admKeyPool").innerHTML = (d.key_pool || []).map(function(k) {
+          return (
+            '<div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap justify-between items-center gap-2">' +
+              '<div>' +
+                '<span class="font-bold text-purple-300">' + String(k.provider || "").toUpperCase() + '</span>' +
+                '<span class="text-slate-400 ml-2">' + (k.label || "") + '</span>' +
+                '<span class="text-white font-mono ml-2">' + (k.masked_key || "") + '</span>' +
+              '</div>' +
+              '<div class="flex gap-2">' +
+                '<button type="button" onclick="toggleKey(' + k.id + ')" class="px-2.5 py-1 rounded-lg font-bold ' +
+                  (k.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400') + '">' +
+                  (k.active ? 'Active' : 'Paused') +
+                '</button>' +
+                '<button type="button" onclick="delKey(' + k.id + ')" class="px-2.5 py-1 rounded-lg bg-red-500/20 text-red-300">Delete</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("") || "<p class='text-slate-500'>No API keys added yet. Add Gemini keys above.</p>";
+
+        document.getElementById("admUsers").innerHTML = (d.users || []).map(function(u) {
+          var isOn = Boolean(u.bot_active);
+          var safeName = String(u.name || "").replace(/'/g, "");
+          return (
+            '<div class="py-2.5 flex flex-wrap justify-between items-center gap-2">' +
+              '<div>' +
+                '<span class="font-bold text-white">' + (u.name || "") + '</span>' +
+                '<span class="text-slate-400 ml-2">(@' + (u.username || "guest") + ' • ' + (u.platform || "") + ')</span>' +
+                '<span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold ' +
+                  (isOn ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300') + '">' +
+                  (isOn ? 'ACTIVE (ON)' : 'OFF / DISABLED') +
+                '</span>' +
+              '</div>' +
+              '<div class="flex items-center gap-3">' +
+                '<div class="text-right">' +
+                  '<span class="font-bold text-sky-400">Net: $' + Number(u.net_balance || 0).toFixed(2) + '</span>' +
+                  '<span class="block text-[11px] text-slate-400">Dep: $' + Number(u.deposited || 0).toFixed(2) +
+                    ' | +$' + Number(u.total_profit || 0).toFixed(2) + ' / -$' + Number(u.total_loss || 0).toFixed(2) + '</span>' +
+                '</div>' +
+                '<button type="button" onclick="toggleUser(' + u.id + ')" class="px-2.5 py-1.5 rounded-lg font-bold ' +
+                  (isOn ? 'bg-amber-500 text-slate-950' : 'bg-emerald-500 text-slate-950') + '">' +
+                  (isOn ? 'Turn OFF' : 'Turn ON') +
+                '</button>' +
+                '<button type="button" onclick="deleteUser(' + u.id + ', \'' + safeName + '\')" ' +
+                  'class="px-2.5 py-1.5 rounded-lg font-bold bg-red-500/20 hover:bg-red-500/30 text-red-300">Delete</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        document.getElementById("admLogs").innerHTML = (d.logs || []).map(function(l) {
+          return '<div><span class="text-slate-500">[' + (l.created_at || "") + ']</span> <span class="text-emerald-400">' + (l.level || "") + ':</span> ' + (l.message || "") + '</div>';
+        }).join("");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function toggleUser(uid) {
+      const res = await fetch("/api/admin/users/" + uid + "/toggle_status", { method: "POST" });
+      const data = await res.json();
+      if (!data.ok) alert(data.error || "Action failed.");
+      loadAdmin();
+    }
+
+    async function deleteUser(uid, name) {
+      if (!confirm("Are you sure you want to permanently DELETE user '" + name + "' and all their data?")) return;
+      const res = await fetch("/api/admin/users/" + uid + "/delete", { method: "POST" });
+      const data = await res.json();
+      if (!data.ok) alert(data.error || "Delete failed.");
+      loadAdmin();
+    }
+
+    async function saveAdminAiKeys(e) {
+      e.preventDefault();
+      const res = await fetch("/api/admin/ai_keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: document.getElementById("admAiProv").value,
+          keys_text: document.getElementById("admAiKeysInput").value
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById("admAiKeysInput").value = "";
+        alert("Added " + data.added + " API key(s) to Admin Pool.");
+        loadAdmin();
+      } else {
+        alert(data.error);
+      }
+    }
+
+    async function toggleKey(id) {
+      await fetch("/api/admin/ai_keys/" + id + "/toggle", { method: "POST" });
+      loadAdmin();
+    }
+
+    async function delKey(id) {
+      await fetch("/api/admin/ai_keys/" + id + "/delete", { method: "POST" });
+      loadAdmin();
+    }
+
+    async function ctrlEngine(act) {
+      await fetch("/api/engine/" + act, { method: "POST" });
+      loadAdmin();
+    }
+
+    loadAdmin();
+    setInterval(loadAdmin, 10000);
+  </script>
+</body>
+</html>
